@@ -239,7 +239,7 @@ export function montarPuerta(caja, { alEntrar } = {}) {
      llega, se queda el teclado apagado con su cuenta atrás, como siempre. */
   async function ponerRueda() {
     let m;
-    try { m = await import('./rueda.js'); } catch { return; }
+    try { m = await import('./rueda.js'); await m.prepararRueda(); } catch { return; }
     if (fuera || !espera429 || rueda) return;
     zona.hidden = pad.hidden = true;
     rueda = m.montarRueda(capa.querySelector('.pu-caja'), {

@@ -246,6 +246,12 @@ Los intentos de PIN en curso (23-dic-2026). `clave` es `global` o
 vez; `hasta`, unix hasta el que está cerrado. La crea sola `_lib/bloqueo.js` la
 primera vez, y acertar borra la fila. Se puede vaciar sin perder nada.
 
+### `rueda_pin` — 1 fila
+
+El HMAC de la combinación de la rueda de caja fuerte, con `VAL_SESSION_SECRET`.
+La combinación no está en ninguna parte. La crea sola `_lib/rueda.js` al elegirla
+en el panel. Borrar la fila deja la rueda sin abrir hasta elegir otra.
+
 ### `ajustes` — 1 fila
 
 Clave/valor. Hoy solo `PRECIO_SACRIFICIO`.

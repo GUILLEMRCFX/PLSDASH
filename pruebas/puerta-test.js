@@ -236,6 +236,61 @@ const ESTADO = {
     await p.close();
   }
 
+  console.log('\n=== 4b ter. ELEGIR LA COMBINACIÓN ===');
+  {
+    const { p, err } = await abrir({ sesion: true, viewport: { width: 390, height: 844 } });
+    const guardadas = []; let status = 200;
+    await p.route('**/api/val/rueda', r => { guardadas.push(JSON.parse(r.request().postData()).rueda);
+      return r.fulfill({ status, contentType: 'application/json', body: '{}' }); });
+    const texto = () => p.$eval('.pu-error', e => e.textContent);
+    await hasta(() => p.$('.panel'), 25000);
+    await p.goto(BASE + '/val/v2/?rueda', { waitUntil: 'load' });
+    okQue('con ?rueda se abre sola', await hasta(() => p.$('.ru'), 30000));
+    ok('y la dirección se limpia', await p.evaluate(() => location.search), '');
+    ok('el panel de detrás no se tabula', await p.$eval('.marco', e => e.inert), true);
+    ok('nada se sale', await p.evaluate(() => [...document.querySelectorAll('.pu *')].filter(e => {
+      const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight || r.top < 0); }).length), 0);
+    let en = 0;
+    const girar = async n => {
+      const g = await p.$eval('.ru-puerta', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2 * .7]; });
+      const q = a => [g[0] + Math.cos(a) * g[2], g[1] + Math.sin(a) * g[2]], d = ((en - n + 18) % 12) - 6 || 12;
+      await p.mouse.move(...q(1)); await p.mouse.down();
+      for (let i = 1; i <= Math.abs(d) * 4; i++) await p.mouse.move(...q(1 + d * Math.PI / 6 * i / (Math.abs(d) * 4)));
+      await p.mouse.up(); en = n; await p.waitForTimeout(450);
+    };
+    const marcar = async ns => { en = 0; for (const n of ns) await girar(n); await p.waitForTimeout(2500); };
+    const huecos = () => p.$$eval('.ru-elegidos span', e => e.map(x => x.textContent));
+    for (const n of [4, 9]) await girar(n);
+    ok('al elegir se ven los números', await huecos(), ['4', '9', '', '', '', '']);
+    await p.click('[data-r=cero]');
+    ok('«De cero» los quita', await huecos(), ['', '', '', '', '', '']);
+    en = 9; for (const n of [1, 5, 8, 2, 11, 0]) await girar(n); await p.waitForTimeout(2500);
+    okQue('pide repetirla', /repítela/.test(await texto()), await texto());
+    await girar(3);
+    ok('y ahí ya no se ven', (await huecos())[0], '•');
+    await p.click('[data-r=cero]'); en = 3;
+    for (const n of [1, 5, 8, 2, 11, 1]) await girar(n); await p.waitForTimeout(2500);
+    okQue('si no coincide, lo dice', /No coinciden/.test(await texto()), await texto());
+    ok('y no ha guardado nada', guardadas, []);
+    await marcar([7, 7, 7, 7, 7, 7]);
+    okQue('una fácil no vale', /Demasiado fácil/.test(await texto()), await texto());
+    status = 503;
+    await marcar([1, 5, 8, 2, 11, 0]); await marcar([1, 5, 8, 2, 11, 0]);
+    okQue('si el servidor falla, no dice que está', /No se ha podido guardar/.test(await texto()), await texto());
+    status = 200;
+    await marcar([1, 5, 8, 2, 11, 0]); await marcar([1, 5, 8, 2, 11, 0]);
+    okQue('a la segunda igual, guardada', await hasta(async () => /guardada/.test(await p.$eval('.pu-sub', e => e.textContent)), 5000));
+    ok('con sus seis números', guardadas.at(-1), [1, 5, 8, 2, 11, 0]);
+    await p.click('.ru-hecho');
+    ok('«Listo» devuelve el panel', [(await p.$$('.pu')).length, await p.$eval('.marco', e => e.inert)], [0, false]);
+    await p.click('#tmAbrir'); await p.click('#tmRueda');
+    okQue('también se abre desde el engranaje', await hasta(() => p.$('.ru'), 8000));
+    await p.click('[data-r=salir]');
+    ok('y se cancela', [(await p.$$('.pu')).length, await p.$eval('.marco', e => e.inert)], [0, false]);
+    okQue('sin errores de página', err.length === 0, err.join(' | '));
+    await p.close();
+  }
+
   console.log('\n=== 4c. LLEGANDO DESDE EL VAULT ===');
   {
     const { p } = await abrir({ sesion: false });

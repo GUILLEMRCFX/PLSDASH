@@ -11,14 +11,15 @@
  * Los topes y por qué hay dos cuentas, en `_lib/bloqueo.js`. Hasta el
  * 23-dic-2026 no había ninguno.
  *
- * POST { rueda: [seis números de 0 a 11] } → la rueda de caja fuerte. Contra
- * VAL_RUEDA. Acertar NO abre sesión: solo quita la espera, y luego hay que
+ * POST { rueda: [seis números de 0 a 11] } → la rueda de caja fuerte. La
+ * combinación se elige en el panel (`rueda.js`). Acertar NO abre sesión: solo quita la espera, y luego hay que
  * poner el PIN igual. Comparte dirección con el PIN a propósito: así la cubren
  * la misma regla de Cloudflare y la cookie de aparato, que solo viaja aquí.
  */
 
 import { createSessionCookie, crearCookieAparato, leerAparato } from './_lib/session.js';
 import { cobrarIntento, perdonar } from './_lib/bloqueo.js';
+import { valida, sellar, leerSello } from './_lib/rueda.js';
 
 const json = (body, status = 200, extraHeaders = {}) =>
   new Response(JSON.stringify(body), {
@@ -33,36 +34,22 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-/* Una letra por número, para comparar siempre textos de seis letras: con «10»
-   y «11» sueltos, la longitud diría algo de la combinación. */
-const LARGO_RUEDA = 6;
-const cifrar = ns => ns.map(n => n.toString(12)).join('');
-
-/** La combinación del secreto, escrita con el separador que sea. */
-function combinacion(texto) {
-  const ns = (String(texto ?? '').match(/\d+/g) || []).map(Number);
-  return ns.length === LARGO_RUEDA && ns.every(n => n <= 11) ? cifrar(ns) : null;
-}
-
 /**
  * La rueda lleva su propia cuenta de intentos, con los mismos topes que el PIN:
  * cinco y espera. Con doce posiciones y seis números son casi tres millones de
  * combinaciones, y acertar solo regala cinco intentos de PIN.
  */
 async function girarRueda(env, cuenta, giros) {
-  const buena = combinacion(env.VAL_RUEDA);
-  if (!buena) return json({ error: 'La rueda no está configurada' }, 503);
-  if (!Array.isArray(giros) || giros.length !== LARGO_RUEDA
-    || !giros.every(n => Number.isInteger(n) && n >= 0 && n <= 11)) {
-    return json({ error: 'Combinación inválida' }, 400);
-  }
+  if (!valida(giros)) return json({ error: 'Combinación inválida' }, 400);
 
   const suya = `rueda:${cuenta}`;
   const esperar = s => json({ error: 'Demasiados intentos', espera_s: s }, 429, { 'retry-after': String(s) });
   try {
+    const bueno = await leerSello(env.VALIDATOR_DB);
+    if (!bueno) return json({ error: 'La rueda no tiene combinación' }, 503);
     const intento = await cobrarIntento(env.VALIDATOR_DB, suya);
     if (!intento.pasa) return esperar(intento.espera_s);
-    if (!timingSafeEqual(cifrar(giros), buena)) {
+    if (!timingSafeEqual(await sellar(env.VAL_SESSION_SECRET, giros), bueno)) {
       return intento.espera_s ? esperar(intento.espera_s) : json({ error: 'No es esa' }, 401);
     }
     // Primero la espera del PIN: si fallara la segunda, la puerta ya está libre.

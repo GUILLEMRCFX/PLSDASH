@@ -6,8 +6,8 @@
  * ## Quién decide
  *
  * El servidor. De aquí salen seis números hacia `/api/val/auth` y vuelve un sí
- * o un no; la combinación es el secret `VAL_RUEDA` y no está en ningún fichero.
- * Leer este código dice que la rueda existe, no cuál es la combinación. Y
+ * o un no; la combinación la elige el propietario en el panel
+ * (`combinacion.js`) y no está en ningún fichero. Leer este código dice que la rueda existe, no cuál es la combinación. Y
  * acertarla no abre sesión: quita la espera, y luego hay que poner el PIN.
  *
  * ## El gesto
@@ -109,6 +109,19 @@ void main(){
 }
 `;
 
+/** La hoja de estilo. Hay que esperarla antes de montar la rueda. */
+let hoja = null;
+export function prepararRueda() {
+  hoja ??= new Promise(listo => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = new URL('./rueda.css', import.meta.url);
+    l.onload = l.onerror = listo;
+    document.head.appendChild(l);
+  });
+  return hoja;
+}
+
 /** Un tic por muesca y un golpe al encajar. En silencio si el audio no va. */
 function crearSonido() {
   let ac = null;
@@ -139,13 +152,16 @@ function crearSonido() {
 
 /**
  * @param {HTMLElement} donde
- * @param {(numeros:number[]) => Promise<boolean>} o.comprobar  pregunta al
- *   servidor. Lo que haya que decir si no ha podido, lo dice quien llama.
+ * @param {(numeros:number[]) => Promise<boolean|'sigue'>} o.comprobar  qué
+ *   pasa con los seis: `true` abre, `false` es que no, y `'sigue'` los da por
+ *   buenos y deja la rueda lista para otros seis. Lo que haya que decir, lo
+ *   dice quien llama.
+ * @param {(numeros:number[]) => void} [o.alPoner]  cada vez que cambian.
  * @param {() => void} o.alAbrir  con la puerta ya abierta y fundida.
  * @param {() => void} o.alSalir
  * @returns {{destruir: Function}}
  */
-export function montarRueda(donde, { comprobar, alAbrir, alSalir }) {
+export function montarRueda(donde, { comprobar, alAbrir, alSalir, alPoner = () => {}, salir = 'Salir' }) {
   const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const caja = document.createElement('div');
   caja.className = 'ru';
@@ -158,7 +174,7 @@ export function montarRueda(donde, { comprobar, alAbrir, alSalir }) {
       <div class="ru-cifra" aria-hidden="true">0</div>
     </div>
     <div class="ru-pie">
-      <button class="pu-tecla pu-tecla-sec" type="button" data-r="salir" aria-label="${t('Salir a PLSDASH')}"><span data-i18n="Salir">${t('Salir')}</span></button>
+      <button class="pu-tecla pu-tecla-sec" type="button" data-r="salir"><span data-i18n="${salir}">${t(salir)}</span></button>
       <button class="pu-tecla pu-tecla-sec" type="button" data-r="cero" hidden><span data-i18n="De cero">${t('De cero')}</span></button>
     </div>`;
   donde.appendChild(caja);
@@ -351,6 +367,7 @@ export function montarRueda(donde, { comprobar, alAbrir, alSalir }) {
     if (!movido) return;
     movido = false;
     puestos.push(numero(meta));
+    alPoner(puestos.slice());
     sonido.golpe(210, 70, 0.13, 0.4, 'triangle');
     sonido.golpe(1500, 500, 0.03, 0.08, 'square');
     cero.hidden = false;
@@ -362,14 +379,15 @@ export function montarRueda(donde, { comprobar, alAbrir, alSalir }) {
     // Un mínimo de suspense: contestar en 40 ms parecería que no ha mirado.
     const [bien] = await Promise.all([comprobar(puestos.slice()).catch(() => false), pausa(quieto ? 0 : 850)]);
     if (fase === 'fuera') return;
-    if (bien) return abrir();
+    if (bien === true) return abrir();
 
-    fase = 'mal'; tonoMeta = -1; andar();
-    sonido.golpe(130, 60, 0.3, 0.45, 'sawtooth');
-    if (!quieto) puerta.animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(calc(-50% + ${x}px))` })), { duration: 420 });
+    fase = 'mal'; tonoMeta = bien ? 1 : -1; andar();
+    if (bien) sonido.golpe(420, 880, 0.3, 0.06, 'sine');
+    else sonido.golpe(130, 60, 0.3, 0.45, 'sawtooth');
+    if (!quieto && !bien) puerta.animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(calc(-50% + ${x}px))` })), { duration: 420 });
     await pausa(650);
     if (fase === 'fuera') return;
-    puestos = []; meta = Math.round(visto / (2 * Math.PI)) * 2 * Math.PI; andar();
+    puestos = []; alPoner([]); meta = Math.round(visto / (2 * Math.PI)) * 2 * Math.PI; andar();
     await pausa(600);
     if (fase === 'fuera') return;
     tonoMeta = 0; fase = 'lista'; ultimo = 0; marcar(0); andar();
@@ -391,7 +409,7 @@ export function montarRueda(donde, { comprobar, alAbrir, alSalir }) {
 
   cero.addEventListener('click', () => {
     if (fase !== 'lista') return;
-    puestos = []; cero.hidden = true; andar();
+    puestos = []; cero.hidden = true; alPoner([]); andar();
   });
   caja.querySelector('[data-r="salir"]').addEventListener('click', () => alSalir());
 
