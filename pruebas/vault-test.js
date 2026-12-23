@@ -20,21 +20,34 @@ const desplazamiento = p => p.evaluate(() => {
   return Math.round(parseFloat(t.split(',')[4]) || 0);
 });
 
-/** El lienzo de partículas, limpio o pintado. */
-const lienzoLimpio = p => p.evaluate(() => {
-  const cv = document.querySelector('.vault-cripta canvas');
-  if (!cv || !cv.width) return true;
-  return !cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data.some(v => v !== 0);
-});
+/** ¿Está escondido lo que hay detrás de la tarjeta? */
+const lienzoLimpio = p => p.evaluate(() =>
+  getComputedStyle(document.querySelector('.vault-cripta')).visibility === 'hidden');
+
+/* Los píxeles de verdad de la rendija, por captura: a un lienzo WebGL no se le
+   puede leer el contenido desde fuera sin guardar el búfer, y guardarlo solo
+   para la prueba cambiaría lo que se prueba. Devuelve el píxel más claro. */
+const brilloRendija = async (p, c, ancho) => {
+  const png = await p.screenshot({ clip: { x: c.x + 4, y: c.y + 4, width: ancho, height: c.h - 8 } });
+  return p.evaluate(async b64 => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i] + d[i + 1] + d[i + 2]);
+    return m;
+  }, png.toString('base64'));
+};
 
 /* `window.location` no es configurable en Chromium, así que no se puede espiar
-   desde la página: la navegación se corta en la red y se anota aquí. Cortarla
-   además deja el fogonazo en pantalla para poder comprobarlo. */
+   desde la página: la navegación se contesta con un 204 y se anota aquí. Con un
+   204 el navegador se queda en la página, con el final en pantalla para poder
+   comprobarlo; abortarla la cambia por la de error. */
 function instrumentar(p) {
   p.__destino = null;
   return p.route('**', r => {
     const u = r.request().url();
-    if (/\/val\/?(\?|#|$)/.test(u)) { p.__destino = new URL(u).pathname; return r.abort(); }
+    if (/\/val\/(v2\/)?(\?|#|$)/.test(u)) { p.__destino = new URL(u).pathname; return r.fulfill({ status: 204 }); }
     return u.startsWith(BASE) ? r.continue() : r.abort();
   });
 }
@@ -48,7 +61,7 @@ const caja = p => p.evaluate(() => {
 });
 
 (async () => {
-  const b = await navegador(chromium);
+  const b = await navegador(chromium, { gl: true });
 
   const nuevaPagina = async (opts = {}) => {
     const p = await b.newPage({ viewport: { width: 1200, height: 900 }, ...opts });
@@ -71,6 +84,7 @@ const caja = p => p.evaluate(() => {
     await p.waitForTimeout(200);
     ok('la tarjeta no se mueve al sobrevolar', await desplazamiento(p), 0);
     ok('no se ha dibujado nada', await lienzoLimpio(p), true);
+    ok('ni se ha creado el contexto de WebGL', await p.evaluate(() => !!document.querySelector('.vault-lienzo')), false);
     await p.close();
   }
 
@@ -125,26 +139,38 @@ const caja = p => p.evaluate(() => {
     const medio = await desplazamiento(p);
     ok('a mitad de camino se ve movimiento', medio > 100 && medio < 200, true);
     await hasta(async () => !(await lienzoLimpio(p)));
-    ok('hay partículas dibujadas', !(await lienzoLimpio(p)), true);
+    okQue('la puerta se ve, con su metal', await hasta(async () => (await brilloRendija(p, c, 90)) > 250));
+    /* El fallo del dial aplastado: el gráfico del total llegaba a mitad del
+       gesto, la tarjeta crecía y el lienzo se estiraba. */
+    await p.evaluate(() => { document.querySelector('.hero').style.minHeight = '390px'; });
+    okQue('si la tarjeta crece a medias, el lienzo la sigue sin estirarse', await hasta(() => p.evaluate(() => {
+      const cv = document.querySelector('.vault-lienzo'), h = document.querySelector('.hero').offsetHeight;
+      return Math.abs(cv.clientHeight - h) <= 1
+        && Math.abs(cv.width / cv.clientWidth - cv.height / cv.clientHeight) < 0.02;
+    })));
     // Completar: 30 muertos + 244
     await p.mouse.move(x0 + 330, y, { steps: 20 });
-    /* El fogonazo se enciende en el rAF siguiente a completar(), y la
-       navegación 300 ms después. Se esperan las dos: nada de sueños a ojo. */
-    const fogonazo = () => p.evaluate(() => !!document.querySelector('.vault-fogonazo.on'));
+    const fogonazo = () => p.evaluate(() => document.querySelectorAll('.vault-luz').length === 4);
     await hasta(fogonazo);
     if (!(await fogonazo())) {
       /* Cuando esto falla hay que saber POR QUÉ, no solo que falló: si el
          recorrido no llegó al final es un problema de la prueba, y si llegó y
-         no hay destello es un problema de `vault.js`. Sin este dato la única
+         no hay luces es un problema de `vault.js`. Sin este dato la única
          salida es volver a lanzarla a ver si pasa. */
       const d = await desplazamiento(p);
-      const existe = await p.evaluate(() => !!document.querySelector('.vault-fogonazo'));
-      console.log(`        recorrido ${d}px · elemento ${existe ? 'creado sin .on' : 'no creado'}`
+      const existe = await p.evaluate(() => !!document.querySelector('.vault-negro'));
+      console.log(`        recorrido ${d}px · el final ${existe ? 'empezó' : 'no empezó'}`
         + ` · destino ${destinoDe(p)}`);
     }
-    ok('aparece el fogonazo', await fogonazo(), true);
+    ok('salen las cuatro luces', await fogonazo(), true);
+    okQue('la puerta ocupa toda la pantalla', await hasta(() => p.evaluate(() => {
+      const cv = document.querySelector('.vault-lienzo.fuera');
+      return !!cv && cv.clientWidth === innerWidth && cv.clientHeight === innerHeight;
+    })));
     await haNavegado(p);
-    ok('navega a /val/', destinoDe(p), '/val/');
+    ok('navega al panel', destinoDe(p), '/val/v2/');
+    okQue('y deja la marca para las casillas del PIN',
+      Date.now() - Number(await p.evaluate(() => sessionStorage.getItem('plsdash:vault'))) < 60_000);
     await p.mouse.up();
     await p.close();
   }
@@ -176,14 +202,14 @@ const caja = p => p.evaluate(() => {
     await p.mouse.move(x0 + 150, y, { steps: 12 });
     await hasta(async () => (await desplazamiento(p)) > 100);
     ok('la tarjeta se desliza igual', (await desplazamiento(p)) > 100, true);
-    ok('sin partículas', await lienzoLimpio(p), true);
+    ok('sin lienzo', await p.evaluate(() => !!document.querySelector('.vault-lienzo')), false);
     await p.mouse.move(x0 + 330, y, { steps: 16 });
-    /* Con movimiento reducido no hay fogonazo: se navega en el acto. Se espera
-       a la navegación y solo entonces se comprueba que no se creó el destello,
+    /* Con movimiento reducido no hay final: se navega en el acto. Se espera a
+       la navegación y solo entonces se comprueba que no se crearon las luces,
        que es cuando se habría creado de existir. */
     await haNavegado(p);
-    ok('navega igualmente', destinoDe(p), '/val/');
-    ok('sin fogonazo', await p.evaluate(() => !!document.querySelector('.vault-fogonazo')), false);
+    ok('navega igualmente', destinoDe(p), '/val/v2/');
+    ok('sin luces', await p.evaluate(() => !!document.querySelector('.vault-luz')), false);
     await p.mouse.up();
     await p.close();
   }
@@ -206,7 +232,12 @@ const caja = p => p.evaluate(() => {
     for (let i = 20; i <= 340; i += 20)
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + i, y }] });
     await haNavegado(p);
-    ok('el gesto táctil navega', destinoDe(p), '/val/');
+    ok('el gesto táctil navega', destinoDe(p), '/val/v2/');
+    // Con la tarjeta a la derecha la página se ensancha y `innerWidth` miente.
+    ok('y las luces acaban en el centro de la pantalla de verdad', await p.evaluate(() => {
+      const m = new DOMMatrix(getComputedStyle(document.querySelector('.vault-luz')).transform);
+      return [Math.round(m.e), Math.round(m.f)];
+    }), [195, 422]);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await p.close();
   }

@@ -97,8 +97,10 @@ porque es una deducción, no una lectura del contrato de depósito.
 ### The Vault (`vault.js`)
 
 La tarjeta del valor total es una puerta: arrastrarla a la derecha descubre una
-nube de partículas que se carga con el recorrido (canvas 2D, sin librerías). Al
-completar los 244 px, fogonazo y salto a `/val/`.
+puerta acorazada. El dedo gira el anillo, enciende cuatro pilotos y abre las
+láminas. Al completar los 244 px se abre del todo, las cuatro luces se juntan en
+el centro de la pantalla y salta a `/val/v2/`: de ese punto nace la esfera o,
+sin sesión, salen las cuatro casillas del PIN. WebGL a pelo, sin librerías.
 
 **No autentica.** El gesto solo navega; el PIN lo pide el panel.
 
@@ -108,7 +110,9 @@ completar los 244 px, fogonazo y salto a `/val/`.
 - El bucle solo corre mientras hay gesto: en reposo no queda ni un `rAF`.
 - Exige puntero pulsado (`ev.buttons` en cada `pointermove`) — sin eso, en
   escritorio bastaba pasar el ratón por encima para abrirla.
-- Con `prefers-reduced-motion`, ni partículas ni fogonazo.
+- El contexto de WebGL se crea al arrastrar, no al cargar la página: la portada
+  es pública y casi nadie conoce el gesto. Sin WebGL, la puerta lleva igual.
+- Con `prefers-reduced-motion`, la tarjeta se desliza y navega, sin más.
 
 Se desactiva borrando su `<script>` de `index.html`. No toca nada más.
 
@@ -117,7 +121,7 @@ Se desactiva borrando su `<script>` de `index.html`. No toca nada más.
 ## El panel del validador (`/val/`)
 
 `/val/` redirige a `/val/v2/`, que es el panel. La redirección **tiene que
-seguir existiendo**: es a donde lleva el Vault, donde está la regla de
+seguir existiendo**: es la dirección corta, donde está la regla de
 limitación de peticiones y lo que hay en los marcadores.
 
 ### La puerta
@@ -371,7 +375,7 @@ sube de versión a mano.
 repositorio. El panel se sirve hoy desde `plsdash.com/val/`.
 
 Si algún día se hace, hay que cambiar `destino` en `vault.js` **antes**: el
-gesto navega a `/val/`, y esa ruta devolvería 404 desde `plsdash.com` en cuanto
+gesto navega a `/val/v2/`, y esa ruta devolvería 404 desde `plsdash.com` en cuanto
 el subdominio entrara en vigor.
 
 Tampoco existe `_redirects`. Las rutas tipo `/p/<code>` las rescata `404.html`,
