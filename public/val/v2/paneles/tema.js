@@ -112,7 +112,7 @@ const IDIOMAS = [['es', 'Español'], ['en', 'English'], ['fr', 'Français']];
  * en móvil no cabe. La función que se pasa es la que sabe cerrar sesión de
  * verdad; este módulo solo dibuja el botón y espera su respuesta.
  */
-export function montarTema(caja, { alSalir } = {}) {
+export function montarTema(caja, { alSalir, alRueda } = {}) {
   if (!caja) return false;
   const actual = temaGuardado();
   const puesto = TEMAS.find(t => t.id === actual) || TEMAS[0];
@@ -132,7 +132,9 @@ export function montarTema(caja, { alSalir } = {}) {
             aria-expanded="false" aria-haspopup="true"
             aria-label="${rotulo(puesto)}">${ENGRANAJE}<span class="pt-eti">${t('Tema')}</span></button>
     <div class="tm-lista" id="tmLista" role="menu" aria-labelledby="tmAbrir" hidden>
-      ${opciones}${lenguas}${alSalir ? `
+      ${opciones}${lenguas}${alRueda ? `
+      <button type="button" class="tm-op tm-rueda" role="menuitem" id="tmRueda"
+              title="${t('Combinación de la rueda')}">${t('Combinación')}</button>` : ''}${alSalir ? `
       <button type="button" class="tm-op tm-salir" role="menuitem" id="tmSalir"
               title="${t('Cerrar sesión en este dispositivo')}">${t('Cerrar sesión')}</button>` : ''}
     </div>`;
@@ -173,6 +175,9 @@ export function montarTema(caja, { alSalir } = {}) {
     document.addEventListener('keydown', alTeclear, true);
     lista.querySelector('.tm-op[aria-checked="true"]')?.focus();
   });
+
+  // La rueda de caja fuerte de la espera del PIN: ver `combinacion.js`.
+  caja.querySelector('#tmRueda')?.addEventListener('click', () => { cerrar(); alRueda(); });
 
   const salir = caja.querySelector('#tmSalir');
   if (salir) {

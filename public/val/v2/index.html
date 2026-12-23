@@ -334,6 +334,7 @@
   import { montarTema } from './paneles/tema.js';
   import { t, traducirDom, alCambiarIdioma } from './paneles/i18n.js';
   import { montarPuerta, cerrarSesion } from './puerta.js';
+  import { elegirCombinacion } from './combinacion.js';
 
   const q = new URLSearchParams(location.search);
   // `?escalon=` fuerza un escalón de calidad, para comparar en una misma
@@ -487,6 +488,7 @@
      que no lo toca el repintado de cada 18 segundos — que es justo lo que hace
      falta: si lo regenerara, el desplegable se cerraría solo mientras eliges. */
   const opcionesTema = {
+    alRueda: elegirCombinacion,
     /* Cerrar sesión de verdad: solo se navega si el servidor CONFIRMA que ha
        borrado la cookie. Si no, `montarTema` deja el botón diciéndolo. Ver la
        nota larga en `puerta.js`. */
@@ -771,6 +773,13 @@
     if (carga) { try { await carga.terminar(); } catch (e) { console.error('[val/v2] carga:', e); } }
     clearInterval(latido);                // por si se vuelve a arrancar
     latido = document.hidden ? null : setInterval(refrescar, REFRESCO_MS);
+
+    // `/val/v2/?rueda` lleva derecho a elegir la combinación, con el PIN por
+    // delante si hace falta. Se quita de la dirección: recargar no la reabre.
+    if (new URLSearchParams(window.location.search).has('rueda')) {
+      history.replaceState(null, '', window.location.pathname + window.location.hash);
+      elegirCombinacion();
+    }
   }
 
   /* ── con la pestaña escondida no se pide nada ─────────────────────────────

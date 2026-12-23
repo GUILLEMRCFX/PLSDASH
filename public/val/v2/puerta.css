@@ -67,6 +67,7 @@
    girar ese punto, y la fila y el anillo son solo dos juegos de posiciones.
    La zona tiene ALTO FIJO: el anillo cabe dentro, y el teclado no salta al
    subir las casillas. */
+.pu-zona[hidden], .pu-pad[hidden] { display: none; }
 .pu-zona { position: relative; height: 140px; margin: -4px 0 18px; }
 .pu-puntos { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .pu-punto {

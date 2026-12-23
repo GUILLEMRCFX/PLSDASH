@@ -310,6 +310,8 @@ ejecutar nada: sin sesión, los datos no llegan a leerse.
 | Endpoint | Qué hace |
 |---|---|
 | `POST /auth` | `{ pin }` contra el secret `VAL_PIN`. Emite la cookie. `401` con `quedan`, `429` con `espera_s` |
+| `POST /auth` | `{ rueda }`, seis números: quita la espera; no da sesión |
+| `POST /rueda` | `{ rueda }`: guarda la combinación de la rueda. Con sesión |
 | `POST /logout` | borra la cookie. Es `httpOnly`, el frontend no puede |
 | `GET /estado` | el JSON de KV (`validator:estado`) tal cual |
 | `GET /historico?rango=` | `24h · 7d · 30d · todo · serie · precio` |
@@ -326,8 +328,14 @@ ejecutar nada: sin sesión, los datos no llegan a leerse.
 >
 > `/api/val/*` solo contesta en `plsdash.com` (`_lib/dominio.js`).
 >
-> **Si el bloqueo te pilla fuera:** esperar, o borrar la fila `global` de
-> `intentos_pin` en D1. **Para echar a todo el mundo:** cambiar
+> Durante la espera, el teclado se cambia por la puerta acorazada, que es una
+> **rueda de caja fuerte** (`val/v2/rueda.js`): con la combinación se quita la
+> espera. Tiene su propia cuenta de cinco intentos. Se elige dentro del panel,
+> en el engranaje → «Combinación» o en `/val/v2/?rueda`. Cambiar
+> `VAL_SESSION_SECRET` la borra: hay que elegir otra.
+>
+> **Si el bloqueo te pilla fuera:** la rueda, esperar, o borrar la fila `global`
+> de `intentos_pin` en D1. **Para echar a todo el mundo:** cambiar
 > `VAL_SESSION_SECRET` y volver a desplegar.
 
 ---

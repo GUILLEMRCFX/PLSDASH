@@ -10,10 +10,16 @@
  *
  * Los topes y por qué hay dos cuentas, en `_lib/bloqueo.js`. Hasta el
  * 23-dic-2026 no había ninguno.
+ *
+ * POST { rueda: [seis números de 0 a 11] } → la rueda de caja fuerte. La
+ * combinación se elige en el panel (`rueda.js`). Acertar NO abre sesión: solo quita la espera, y luego hay que
+ * poner el PIN igual. Comparte dirección con el PIN a propósito: así la cubren
+ * la misma regla de Cloudflare y la cookie de aparato, que solo viaja aquí.
  */
 
 import { createSessionCookie, crearCookieAparato, leerAparato } from './_lib/session.js';
 import { cobrarIntento, perdonar } from './_lib/bloqueo.js';
+import { valida, sellar, leerSello } from './_lib/rueda.js';
 
 const json = (body, status = 200, extraHeaders = {}) =>
   new Response(JSON.stringify(body), {
@@ -26,6 +32,34 @@ function timingSafeEqual(a, b) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+/**
+ * La rueda lleva su propia cuenta de intentos, con los mismos topes que el PIN:
+ * cinco y espera. Con doce posiciones y seis números son casi tres millones de
+ * combinaciones, y acertar solo regala cinco intentos de PIN.
+ */
+async function girarRueda(env, cuenta, giros) {
+  if (!valida(giros)) return json({ error: 'Combinación inválida' }, 400);
+
+  const suya = `rueda:${cuenta}`;
+  const esperar = s => json({ error: 'Demasiados intentos', espera_s: s }, 429, { 'retry-after': String(s) });
+  try {
+    const bueno = await leerSello(env.VALIDATOR_DB);
+    if (!bueno) return json({ error: 'La rueda no tiene combinación' }, 503);
+    const intento = await cobrarIntento(env.VALIDATOR_DB, suya);
+    if (!intento.pasa) return esperar(intento.espera_s);
+    if (!timingSafeEqual(await sellar(env.VAL_SESSION_SECRET, giros), bueno)) {
+      return intento.espera_s ? esperar(intento.espera_s) : json({ error: 'No es esa' }, 401);
+    }
+    // Primero la espera del PIN: si fallara la segunda, la puerta ya está libre.
+    await perdonar(env.VALIDATOR_DB, cuenta);
+    await perdonar(env.VALIDATOR_DB, suya);
+    return json({ ok: true });
+  } catch (e) {
+    console.error('la rueda no ha podido contar o quitar la espera:', e);
+    return json({ error: 'Ahora mismo no se puede comprobar' }, 503);
+  }
 }
 
 export async function onRequestPost({ request, env }) {
@@ -42,6 +76,8 @@ export async function onRequestPost({ request, env }) {
 
   const aparato = await leerAparato(request, env.VAL_SESSION_SECRET);
   const cuenta = aparato ? `aparato:${aparato}` : 'global';
+
+  if (body?.rueda !== undefined) return girarRueda(env, cuenta, body.rueda);
 
   let intento = null;
   try {
