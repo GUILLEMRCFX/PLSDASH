@@ -229,6 +229,22 @@ export function montarPuerta(caja, { alEntrar } = {}) {
   const ponerEn = (c, x, y, extra = '') => { c.style.transform = `translate(${x}px, ${y}px)${extra}`; };
   casillas.forEach((c, i) => ponerEn(c, FILA[i], 0));
 
+  /* Si se llega desde el Vault, la portada acaba de juntar cuatro luces en el
+     centro de la pantalla: las casillas salen de ahí. La marca se borra al
+     leerla y caduca enseguida, para que recargar no repita la entrada. */
+  (function desdeElVault() {
+    let marca = 0;
+    try { marca = Number(sessionStorage.getItem('plsdash:vault')); sessionStorage.removeItem('plsdash:vault'); } catch {}
+    if (!marca || Date.now() - marca > 10_000 || reducido()) return;
+    const r = zona.getBoundingClientRect();
+    const dy = window.innerHeight / 2 - (r.top + r.height / 2);
+    casillas.forEach((c, i) => c.animate([
+      { transform: `translate(0, ${dy}px) scale(.18)`, background: '#b4f5ff', borderRadius: '50%', boxShadow: '0 0 30px #b4f5ff' },
+      { transform: `translate(${FILA[i] * .7}px, ${dy * .3}px) scale(.6)`, background: '#ff8a3d', borderRadius: '40%', boxShadow: '0 0 24px #ff8a3d', offset: .55 },
+      { transform: `translate(${FILA[i]}px, 0) scale(1)` },
+    ], { duration: 720, delay: i * 55, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' }));
+  })();
+
   /** Sube al anillo y empieza a girar. Devuelve cuando ya está girando. */
   async function subir() {
     if (reducido()) return;

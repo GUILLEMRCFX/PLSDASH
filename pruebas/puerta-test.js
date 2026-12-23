@@ -151,6 +151,23 @@ const ESTADO = {
     await p.close();
   }
 
+  console.log('\n=== 4c. LLEGANDO DESDE EL VAULT ===');
+  {
+    const { p } = await abrir({ sesion: false });
+    const entrada = () => p.evaluate(() => document.querySelector('.pu-punto')?.getAnimations().length ?? -1);
+    await hasta(() => p.$('.pu'), 20000);
+    ok('entrando directo, las casillas ya están en su sitio', await entrada(), 0);
+    await p.evaluate(() => sessionStorage.setItem('plsdash:vault', String(Date.now())));
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => document.querySelector('.pu'), null, { timeout: 20000, polling: 'raf' });
+    okQue('desde el Vault, vienen volando', (await entrada()) > 0);
+    ok('y la marca se gasta', await p.evaluate(() => sessionStorage.getItem('plsdash:vault')), null);
+    okQue('acaban en la fila', await hasta(async () => (await entrada()) === 0, 5000));
+    await teclear(p, '1234');
+    okQue('y el PIN funciona igual', await hasta(async () => (await p.$$('.pu')).length === 0, 15000));
+    await p.close();
+  }
+
   console.log('\n=== 5. EL CIERRE DE SESIÓN, QUE EN EL V1 MENTÍA ===');
   {
     /* ⚠ ÉSTA ES LA PRUEBA QUE JUSTIFICA TODO EL CAMBIO. Con el logout roto, el
