@@ -68,6 +68,45 @@ export async function verifySession(request, secret) {
   }
 }
 
+/* ── el aparato conocido ─────────────────────────────────────────────────────
+   Una segunda cookie que se pone al acertar el PIN y dice solo «desde aquí ya
+   se entró bien una vez». NO abre nada: sirve para que ese navegador lleve su
+   propia cuenta de intentos (ver `bloqueo.js`) y que quien falle desde fuera no
+   le cierre la puerta al propietario.
+
+   ⚠ La firma lleva «aparato» delante. Sin eso, las dos cookies firmarían el
+     mismo tipo de texto con la misma clave y una podría hacerse pasar por la
+     otra.
+
+   Vive 400 días —el máximo que aceptan los navegadores— y se renueva en cada
+   entrada. Sobrevive a cerrar sesión a propósito: el aparato sigue siendo el
+   mismo. Cambiar VAL_SESSION_SECRET las invalida todas. */
+
+const COOKIE_APARATO = 'val_aparato';
+const APARATO_S = 400 * 24 * 60 * 60;
+const textoAparato = (id, exp) => encoder.encode(`aparato|${id}|${exp}`);
+
+export async function crearCookieAparato(secret, id = crypto.randomUUID()) {
+  const exp = Date.now() + APARATO_S * 1000;
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), textoAparato(id, exp));
+  return `${COOKIE_APARATO}=${id}.${exp}.${base64url(sig)}; HttpOnly; Secure; SameSite=Strict;`
+    + ` Path=/api/val/auth; Max-Age=${APARATO_S}`;
+}
+
+/** El id del aparato si trae una cookie nuestra y viva; si no, `null`. */
+export async function leerAparato(request, secret) {
+  const cookies = request.headers.get('cookie') || '';
+  const m = cookies.match(new RegExp(`(?:^|;\\s*)${COOKIE_APARATO}=([0-9a-f-]{36})\\.(\\d+)\\.([\\w-]+)`));
+  if (!m || Date.now() > Number(m[2])) return null;
+  try {
+    const bien = await crypto.subtle.verify(
+      'HMAC', await hmacKey(secret), base64urlToBytes(m[3]), textoAparato(m[1], m[2]));
+    return bien ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearSessionCookie() {
   return `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`;
 }

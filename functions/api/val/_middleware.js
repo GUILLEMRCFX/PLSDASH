@@ -5,9 +5,13 @@
  * endpoint de esta carpeta, excepto /api/val/auth (que es como se consigue
  * la sesión). Si no hay sesión válida, corta aquí: los datos nunca llegan
  * a ejecutar la Function real.
+ *
+ * Y antes que nada, el dominio: fuera del propio no contesta ni /auth. Ver
+ * `_lib/dominio.js`.
  */
 
 import { verifySession } from './_lib/session.js';
+import { dominioPropio } from './_lib/dominio.js';
 
 const err = (msg, status) =>
   new Response(JSON.stringify({ error: msg }), {
@@ -16,6 +20,8 @@ const err = (msg, status) =>
   });
 
 export async function onRequest({ request, env, next }) {
+  if (!dominioPropio(request.url)) return err('El panel solo está en plsdash.com', 403);
+
   const { pathname } = new URL(request.url);
   if (pathname === '/api/val/auth') return next();
 

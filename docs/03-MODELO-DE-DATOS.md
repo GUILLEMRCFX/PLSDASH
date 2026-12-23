@@ -239,6 +239,13 @@ y lo dice: el precio de aquel día no se puede reconstruir.
 Transacciones de las wallets públicas, clasificadas por forma: entrada de
 stablecoin, swap, o descuadre. Clave primaria `(wallet, tx)`.
 
+### `intentos_pin`
+
+Los intentos de PIN en curso (23-dic-2026). `clave` es `global` o
+`aparato:<id>`; `fallos`, los de la ronda; `nivel`, qué espera toca la próxima
+vez; `hasta`, unix hasta el que está cerrado. La crea sola `_lib/bloqueo.js` la
+primera vez, y acertar borra la fila. Se puede vaciar sin perder nada.
+
 ### `ajustes` — 1 fila
 
 Clave/valor. Hoy solo `PRECIO_SACRIFICIO`.

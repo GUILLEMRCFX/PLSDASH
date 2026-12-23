@@ -305,7 +305,7 @@ ejecutar nada: sin sesión, los datos no llegan a leerse.
 
 | Endpoint | Qué hace |
 |---|---|
-| `POST /auth` | `{ pin }` contra el secret `VAL_PIN`. Emite la cookie |
+| `POST /auth` | `{ pin }` contra el secret `VAL_PIN`. Emite la cookie. `401` con `quedan`, `429` con `espera_s` |
 | `POST /logout` | borra la cookie. Es `httpOnly`, el frontend no puede |
 | `GET /estado` | el JSON de KV (`validator:estado`) tal cual |
 | `GET /historico?rango=` | `24h · 7d · 30d · todo · serie · precio` |
@@ -313,11 +313,18 @@ ejecutar nada: sin sesión, los datos no llegan a leerse.
 | `GET /ganancia` | retiradas reconciliadas contra la cadena + `saldo_wallet` |
 | `GET|POST|DELETE /aportaciones` | lo aportado a mano |
 
-> **Sin bloqueo por intentos fallidos**, decisión explícita del propietario: el
-> panel no está enlazado desde ningún sitio y es de solo lectura. La protección
-> contra fuerza bruta es una regla de Cloudflare sobre `/api/val/auth`,
-> configurada en el panel de Cloudflare — **no la busques en el repositorio, no
-> está aquí**.
+> **Cinco intentos y espera** (23-dic-2026): 15 min, 1 h, 6 h y de ahí en
+> adelante 24 h. Los cuenta el servidor en D1 (`intentos_pin`), no el navegador.
+> Un aparato que ya entró bien lleva su propia cuenta, para que quien falle desde
+> fuera no deje al propietario en la calle. Está en
+> `functions/api/val/_lib/bloqueo.js`. Además hay una regla de Cloudflare sobre
+> `/api/val/auth`, que se configura en su panel y no está en el repositorio.
+>
+> `/api/val/*` solo contesta en `plsdash.com` (`_lib/dominio.js`).
+>
+> **Si el bloqueo te pilla fuera:** esperar, o borrar la fila `global` de
+> `intentos_pin` en D1. **Para echar a todo el mundo:** cambiar
+> `VAL_SESSION_SECRET` y volver a desplegar.
 
 ---
 

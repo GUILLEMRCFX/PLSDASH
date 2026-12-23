@@ -66,6 +66,7 @@
 | **Tres idiomas: español, inglés y francés** | 3-nov-2026 | Pedido por el propietario para la portada y el panel. Un solo motor (`/i18n/idioma.js`) en los dos; la clave de cada texto es el propio texto en español, así que lo que falte sale en español y nunca vacío. Se elige con un botón en la barra de la portada y en la puerta del PIN, y en el panel desde el menú del engranaje (en el móvil no cabe un botón más en la barra). Se recuerda en `plsdash.idioma`; sin elegir, español —no se adivina por el navegador—. **Los números y las fechas no cambian con el idioma** (decisión del propietario): los meses siguen en español. Los títulos que escribe el recolector en D1 se traducen si tienen forma conocida. `pruebas/idioma-test.mjs` exige cada clave en los dos idiomas y pinta los paneles en inglés y francés buscando español suelto. |
 | **Cinco temas de color** | sep-2026 | Disuelve el problema de tener tres paletas: pasan a ser opciones. |
 | **Desglose base/suerte, no ranking** | ago-2026 | La base por ciclo varía 2,2 % entre validadores. Un ranking sería una tabla de suerte. |
+| **Cinco intentos de PIN y espera, por aparato** | 23-dic-2026 | 15 min, 1 h, 6 h, 24 h. Con cuatro dígitos, lo que protege no es la longitud sino el tope: probar los 10.000 pasa a llevar años. La cuenta es global para desconocidos —por IP no sirve, cambiarla es gratis— y aparte para cada aparato que ya entró, para que nadie le cierre la puerta al propietario fallando a propósito. Sin D1 no se entra desde un aparato nuevo. |
 | **El Vault es puerta, no cerradura** | ago-2026 | Autenticar en la portada pública no aportaba nada; el PIN ya está en `/val/`. Sigue siendo así: la «cerradura» del 29-oct-2026 es solo el dibujo del gesto, no comprueba nada. |
 | **Registro manual de aportaciones** | sep-2026 | La cadena no distingue una aportación propia. Exacto porque tú sabes lo que mandaste. |
 | **Historial de inversiones sin regla de reparto** | sep-2026 | Clasificar por transacción, no por transferencia: la propia transacción dice si es entrada o swap. Sin notas de procedencia no hay regla que equivocarse. |
@@ -117,7 +118,7 @@
 | **Panel de concentración de riesgo** y **coste de apagón** | No cambian nunca; van como nota fija y como campo del registro, no como panel. | ago-2026 |
 | **Animación de pulso / latido ECG** | Rechazada por poco profesional. El pulso de datos de hoy es otra cosa: dice si el NUC reporta. | ago-2026 |
 | **Deslizador del simulador en euros** | El v1 dividía euros entre un precio en dólares, o sea daba por hecho que 1 € = 1 $. Hacerlo bien exige un tipo de cambio real: otra fuente que se cae y hay que vigilar. | sep-2026 |
-| **Bloqueo por intentos de PIN fallidos** | Decisión explícita del propietario: el panel no está enlazado y es de solo lectura. Lo cubre una regla de Cloudflare sobre `/api/val/auth`, fuera del repositorio. **El PIN de 4 dígitos se queda como está.** | sep-2026 |
+| **Dejar el PIN sin bloqueo por intentos** | Se decidió en sep-2026 confiando solo en una regla de Cloudflare. **Superada el 23-dic-2026**: ahora hay cinco intentos y espera, ver Parte 1. El PIN de 4 dígitos se queda como está. | dic-2026 |
 | **Pestaña Ampliar** —la guía de seis pasos para añadir un validador, la comprobación del `deposit_data` en el navegador, el host del nodo en el navegador, la sexta pestaña y el tema dentro de Nodo— | **El propietario la probó y no le convenció.** Estuvo del 23 al 25-sep-2026 (PR #68). La trayectoria y el simulador volvieron a Validadores, las aportaciones a Ganancias, el tema a la barra y las pestañas a cinco. Se quedó lo que valía sin ella: la wallet y la activación leídas de la cadena, el arreglo de `explorador.py` y el del repintado que borraba lo escrito. | 25-sep-2026 |
 
 ---
@@ -232,3 +233,4 @@ Parte 2); la frase se queda porque sigue siendo cierta.
 | 25-sep-2026 | La pestaña Ampliar pasa a decisiones superadas: el propietario la probó y no le convenció. Vuelven las cinco pestañas. |
 | 17-oct-2026 | Agotado el cupo de lecturas de D1. Nueva decisión de arquitectura sobre el ritmo del panel. |
 | 29-oct-2026 | Taller de prototipos: vuelve el resplandor, 300 celdas, núcleo, ignición, anillo del PIN, lente líquida y cerradura del Vault. |
+| 23-dic-2026 | Tope de intentos del PIN y panel solo en el dominio propio. La decisión de no tener bloqueo pasa a superada. |

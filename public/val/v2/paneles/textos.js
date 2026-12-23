@@ -60,6 +60,10 @@ const en = {
   'Ningún dígito introducido': 'No digits entered',
   '{a} de {b} dígitos introducidos': '{a} of {b} digits entered',
   'PIN incorrecto. Prueba otra vez.': 'Wrong PIN. Try again.',
+  'PIN incorrecto. Te queda 1 intento.': 'Wrong PIN. 1 attempt left.',
+  'PIN incorrecto. Te quedan {n} intentos.': 'Wrong PIN. {n} attempts left.',
+  'Demasiados intentos. Espera {t}.': 'Too many attempts. Wait {t}.',
+  'Ya puedes volver a probar.': 'You can try again now.',
   'El servidor respondió {n}.': 'The server answered {n}.',
   'No se pudo conectar. Revisa tu conexión.': 'Could not connect. Check your connection.',
   // ── estado
@@ -440,6 +444,10 @@ const fr = {
   'Ningún dígito introducido': 'Aucun chiffre saisi',
   '{a} de {b} dígitos introducidos': '{a} chiffres sur {b} saisis',
   'PIN incorrecto. Prueba otra vez.': 'PIN incorrect. Réessayez.',
+  'PIN incorrecto. Te queda 1 intento.': 'PIN incorrect. Il reste 1 essai.',
+  'PIN incorrecto. Te quedan {n} intentos.': 'PIN incorrect. Il reste {n} essais.',
+  'Demasiados intentos. Espera {t}.': 'Trop de tentatives. Attendez {t}.',
+  'Ya puedes volver a probar.': 'Vous pouvez réessayer.',
   'El servidor respondió {n}.': 'Le serveur a répondu {n}.',
   'No se pudo conectar. Revisa tu conexión.': 'Connexion impossible. Vérifiez votre connexion.',
   // ── estado

@@ -48,7 +48,13 @@
  *   se note: no hay dígito que delate que han cambiado de sitio.
  *
  * Nada de esto toca la autenticación: el PIN va al mismo sitio, de la misma
- * forma, y la regla de Cloudflare contra la fuerza bruta sigue igual.
+ * forma.
+ *
+ * ## La espera (23-dic-2026)
+ *
+ * Tras cinco fallos el servidor contesta 429 con `espera_s` y la puerta se
+ * queda quieta con la cuenta atrás. El bloqueo es DEL SERVIDOR: esto solo lo
+ * enseña. Recargar quita la cuenta atrás de la pantalla, no la espera.
  */
 
 import { t, botonIdioma } from './paneles/i18n.js';
@@ -84,6 +90,13 @@ export async function cerrarSesion() {
     return false;
   }
 }
+
+/** `14:59`, o `5:59:59` cuando pasa de la hora. */
+const reloj = s => {
+  const p = n => String(n).padStart(2, '0');
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`;
+};
 
 const TECLAS = [
   '1', '2', '3',
@@ -169,6 +182,7 @@ export function montarPuerta(caja, { alEntrar } = {}) {
 
   let digitos = '';
   let enviando = false;
+  let espera429 = null;            // el reloj de la cuenta atrás, si hay bloqueo
 
   function pintar() {
     [...puntos.children].forEach((p, i) => p.classList.toggle('lleno', i < digitos.length));
@@ -185,6 +199,29 @@ export function montarPuerta(caja, { alEntrar } = {}) {
     error.textContent = msg || '';
     if (msg && reducido()) return;
     // Con anillo, el temblor ya lo ha hecho el anillo; en reducido, nada.
+  }
+
+  /** Apaga los números y enseña la cuenta atrás. «Salir» sigue vivo. */
+  function bloquear(segundos) {
+    clearInterval(espera429);
+    const fin = Date.now() + segundos * 1000;
+    const pinta = () => {
+      const s = Math.ceil((fin - Date.now()) / 1000);
+      if (s <= 0) {
+        clearInterval(espera429); espera429 = null;
+        teclas.forEach(b => { b.disabled = false; });
+        error.setAttribute('aria-live', 'polite');
+        error.textContent = t('Ya puedes volver a probar.');
+        return;
+      }
+      error.textContent = t('Demasiados intentos. Espera {t}.', { t: reloj(s) });
+    };
+    teclas.forEach(b => { b.disabled = b.dataset.k !== 'salir'; });
+    error.setAttribute('aria-live', 'polite');
+    pinta();
+    // Se anuncia una vez. Leer en voz alta cada segundo sería insoportable.
+    setTimeout(() => { if (espera429) error.setAttribute('aria-live', 'off'); }, 900);
+    espera429 = setInterval(pinta, 1000);
   }
 
   /* ── el anillo ────────────────────────────────────────────────────────── */
@@ -294,27 +331,37 @@ export function montarPuerta(caja, { alEntrar } = {}) {
         await alEntrar?.();
         return;
       }
+      const cuerpo = await res.json().catch(() => ({}));
+      await mal();
+      // 429 es la espera. Sin `espera_s` no es nuestro sino de la regla de
+      // Cloudflare, que corta diez segundos y contesta HTML.
+      if (res.status === 429) {
+        reiniciar('');
+        bloquear(Number(cuerpo.espera_s) > 0 ? Number(cuerpo.espera_s) : 10);
+        return;
+      }
       // 401 es el PIN; cualquier otra cosa es el servidor, y se distinguen
       // porque el remedio no es el mismo: reintentar vs mirar qué pasa.
-      await mal();
-      reiniciar(res.status === 401
-        ? t('PIN incorrecto. Prueba otra vez.')
-        : t('El servidor respondió {n}.', { n: res.status }));
+      reiniciar(res.status !== 401 ? t('El servidor respondió {n}.', { n: res.status })
+        : cuerpo.quedan === 1 ? t('PIN incorrecto. Te queda 1 intento.')
+        : cuerpo.quedan > 1 ? t('PIN incorrecto. Te quedan {n} intentos.', { n: cuerpo.quedan })
+        : t('PIN incorrecto. Prueba otra vez.'));
     } catch {
       await subiendo; await mal();
       reiniciar(t('No se pudo conectar. Revisa tu conexión.'));
     } finally {
       enviando = false;
-      teclas.forEach(b => { b.disabled = false; });
+      if (!espera429) teclas.forEach(b => { b.disabled = false; });
     }
   }
 
   function pulsar(k) {
     if (enviando) return;
-    if (k === 'borrar') { digitos = digitos.slice(0, -1); pintar(); return; }
+    if (k === 'borrar') { if (!espera429) { digitos = digitos.slice(0, -1); pintar(); } return; }
     /* «Salir» desde aquí devuelve a PLSDASH. Sin esto, quien llega a la URL sin
        sesión se queda en una pantalla sin salida visible. */
     if (k === 'salir') { window.location.href = '/'; return; }
+    if (espera429) return;             // el teclado físico también espera
     if (digitos.length >= LARGO) return;
     digitos += k;
     error.textContent = '';
@@ -338,6 +385,7 @@ export function montarPuerta(caja, { alEntrar } = {}) {
 
   function destruir() {
     document.removeEventListener('keydown', alTeclear);
+    clearInterval(espera429);
     [puntos, zona, centro, aro, sello, check, ...casillas].forEach(el => el.getAnimations().forEach(a => a.cancel()));
     capa.remove();
   }
