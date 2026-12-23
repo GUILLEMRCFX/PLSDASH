@@ -127,6 +127,30 @@ const ESTADO = {
     await p.close();
   }
 
+  console.log('\n=== 4b. TRAS CINCO FALLOS, LA CUENTA ATRÁS ===');
+  {
+    const { p } = await abrir({ sesion: false });
+    let respuesta = { status: 401, body: '{"error":"PIN incorrecto","quedan":1}' };
+    await p.route('**/api/val/auth', r => r.fulfill({ contentType: 'application/json', ...respuesta }));
+    const mensaje = () => p.$eval('#puError', e => e.textContent);
+    await hasta(() => p.$('.pu'), 20000);
+    await teclear(p, '9999');
+    okQue('avisa del último intento', await hasta(async () => /Te queda 1 intento/.test(await mensaje()), 8000), await mensaje());
+    respuesta = { status: 429, body: '{"error":"Demasiados intentos","espera_s":3}' };
+    await teclear(p, '9999');
+    okQue('enseña la espera', await hasta(async () => /Espera 0:0[1-3]/.test(await mensaje()), 8000), await mensaje());
+    ok('solo queda viva «Salir»', await p.$$eval('.pu-tecla:not(:disabled)', e => e.map(x => x.dataset.k)), ['salir']);
+    await p.keyboard.type('12');
+    ok('el teclado físico tampoco escribe', await p.$$eval('.pu-punto.lleno', e => e.length), 0);
+    okQue('al acabar lo dice', await hasta(async () => /volver a probar/.test(await mensaje()), 8000), await mensaje());
+    ok('y las teclas vuelven', await p.$$eval('.pu-tecla:disabled', e => e.length), 0);
+    // El 429 de la regla de Cloudflare viene en HTML, sin `espera_s`.
+    respuesta = { status: 429, contentType: 'text/html', body: '<html>error 1015</html>' };
+    await teclear(p, '9999');
+    okQue('el corte de Cloudflare también se entiende', await hasta(async () => /Espera 0:/.test(await mensaje()), 8000), await mensaje());
+    await p.close();
+  }
+
   console.log('\n=== 5. EL CIERRE DE SESIÓN, QUE EN EL V1 MENTÍA ===');
   {
     /* ⚠ ÉSTA ES LA PRUEBA QUE JUSTIFICA TODO EL CAMBIO. Con el logout roto, el

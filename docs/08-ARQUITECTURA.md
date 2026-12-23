@@ -137,6 +137,9 @@ Bajo `/api/`, como Cloudflare Pages Functions.
 de entrada editable, que pasó a ser una constante del código. La tabla `ajustes`
 sí sigue en D1, huérfana, esperando a la migración aparcada.
 
+🟢 **DECIDED** · **`/api/val/*` solo contesta en el dominio propio**
+(`_lib/dominio.js`). Si el panel cambia de dominio hay que añadirlo ahí o dará 403.
+
 🟢 **DECIDED** · La cookie de sesión es `Path=/`, así que cubre todo el panel sin
 configuración extra.
 

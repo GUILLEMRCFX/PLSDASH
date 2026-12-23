@@ -32,6 +32,7 @@ SIN_NAVEGADOR=(
   "pruebas/historico-test.mjs"
   "pruebas/panel-revision-test.mjs"
   "pruebas/idioma-test.mjs"
+  "pruebas/pin-test.mjs"
 )
 CON_NAVEGADOR=(
   "pruebas/puerta-test.js"

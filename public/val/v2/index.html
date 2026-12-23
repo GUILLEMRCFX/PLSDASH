@@ -13,6 +13,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>PLSDASH · Validator Dashboard</title>
+<!-- El panel solo contesta en el dominio propio (functions/api/val/_lib/dominio.js).
+     Quien tenga guardada la dirección de Pages acaba en la buena. -->
+<script>
+  if (location.hostname === 'plsdash.pages.dev')
+    location.replace('https://plsdash.com' + location.pathname + location.hash);
+</script>
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/val/v2/paneles/estilo.css">
 <!-- Antes que nada: la pantalla de carga se pinta en el primer fotograma y
