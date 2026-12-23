@@ -34,3 +34,8 @@
 # español—, pero dejaría textos sin traducir hasta que el navegador quisiera.
 /i18n/*
   Cache-Control: no-cache
+
+# El Vault de la portada: un solo fichero con el gesto y el sombreador. Con una
+# copia vieja, la portada enseña un diseño que ya no existe.
+/vault.js
+  Cache-Control: no-cache

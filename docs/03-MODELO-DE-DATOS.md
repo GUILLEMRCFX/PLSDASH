@@ -242,7 +242,7 @@ stablecoin, swap, o descuadre. Clave primaria `(wallet, tx)`.
 ### `intentos_pin`
 
 Los intentos de PIN en curso (23-dic-2026). `clave` es `global` o
-`aparato:<id>`; `fallos`, los de la ronda; `nivel`, qué espera toca la próxima
+`aparato:<id>`, y las mismas con `rueda:` delante para la rueda de caja fuerte; `fallos`, los de la ronda; `nivel`, qué espera toca la próxima
 vez; `hasta`, unix hasta el que está cerrado. La crea sola `_lib/bloqueo.js` la
 primera vez, y acertar borra la fila. Se puede vaciar sin perder nada.
 

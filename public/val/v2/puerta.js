@@ -55,6 +55,9 @@
  * Tras cinco fallos el servidor contesta 429 con `espera_s` y la puerta se
  * queda quieta con la cuenta atrás. El bloqueo es DEL SERVIDOR: esto solo lo
  * enseña. Recargar quita la cuenta atrás de la pantalla, no la espera.
+ *
+ * Mientras dura, el teclado deja su sitio a la puerta acorazada cerrada. Esa
+ * puerta es una rueda de caja fuerte: ver `rueda.js`.
  */
 
 import { t, botonIdioma } from './paneles/i18n.js';
@@ -183,6 +186,9 @@ export function montarPuerta(caja, { alEntrar } = {}) {
   let digitos = '';
   let enviando = false;
   let espera429 = null;            // el reloj de la cuenta atrás, si hay bloqueo
+  let rueda = null;                // la puerta acorazada, mientras dura la espera
+  let aviso = null;                // { texto, hasta }: tapa un momento la cuenta atrás
+  let fuera = false;
 
   function pintar() {
     [...puntos.children].forEach((p, i) => p.classList.toggle('lleno', i < digitos.length));
@@ -207,14 +213,9 @@ export function montarPuerta(caja, { alEntrar } = {}) {
     const fin = Date.now() + segundos * 1000;
     const pinta = () => {
       const s = Math.ceil((fin - Date.now()) / 1000);
-      if (s <= 0) {
-        clearInterval(espera429); espera429 = null;
-        teclas.forEach(b => { b.disabled = false; });
-        error.setAttribute('aria-live', 'polite');
-        error.textContent = t('Ya puedes volver a probar.');
-        return;
-      }
-      error.textContent = t('Demasiados intentos. Espera {t}.', { t: reloj(s) });
+      if (s <= 0) { liberar(); return; }
+      if (aviso && Date.now() > aviso.hasta) aviso = null;
+      error.textContent = aviso ? aviso.texto : t('Demasiados intentos. Espera {t}.', { t: reloj(s) });
     };
     teclas.forEach(b => { b.disabled = b.dataset.k !== 'salir'; });
     error.setAttribute('aria-live', 'polite');
@@ -224,10 +225,66 @@ export function montarPuerta(caja, { alEntrar } = {}) {
     espera429 = setInterval(pinta, 1000);
   }
 
+  /** Se acabó la espera, sola o por la rueda: vuelve el teclado. */
+  function liberar() {
+    clearInterval(espera429); espera429 = null; aviso = null;
+    rueda?.destruir(); rueda = null;
+    zona.hidden = pad.hidden = false;
+    teclas.forEach(b => { b.disabled = false; });
+    error.setAttribute('aria-live', 'polite');
+    error.textContent = t('Ya puedes volver a probar.');
+  }
+
+  /* Se descarga aquí y no al cargar la página: casi nunca hace falta. Si no
+     llega, se queda el teclado apagado con su cuenta atrás, como siempre. */
+  async function ponerRueda() {
+    let m;
+    try { m = await import('./rueda.js'); } catch { return; }
+    if (fuera || !espera429 || rueda) return;
+    zona.hidden = pad.hidden = true;
+    rueda = m.montarRueda(capa.querySelector('.pu-caja'), {
+      comprobar: preguntarRueda,
+      alSalir: () => pulsar('salir'),
+      alAbrir: () => { liberar(); volar(70); },
+    });
+  }
+
+  async function preguntarRueda(numeros) {
+    const decir = texto => { aviso = { texto, hasta: Date.now() + 4000 }; error.textContent = texto; };
+    try {
+      const res = await fetch(API + '/auth', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ rueda: numeros }),
+      });
+      if (res.ok) return true;
+      // Fallar no dice nada: lo dice la puerta. Pero si no se ha llegado a
+      // mirar la combinación hay que decirlo, o parecería que era mala.
+      if (res.status === 429) {
+        const c = await res.json().catch(() => ({}));
+        decir(t('La rueda también tiene que esperar: {t}.', { t: reloj(Number(c.espera_s) || 10) }));
+      } else if (res.status !== 401) decir(t('La rueda no está disponible.'));
+    } catch {
+      decir(t('No se pudo conectar. Revisa tu conexión.'));
+    }
+    return false;
+  }
+
   /* ── el anillo ────────────────────────────────────────────────────────── */
   let giro = null;
   const ponerEn = (c, x, y, extra = '') => { c.style.transform = `translate(${x}px, ${y}px)${extra}`; };
   casillas.forEach((c, i) => ponerEn(c, FILA[i], 0));
+
+  /** Las casillas salen de una sola luz, `dy` px por debajo de su fila. */
+  function volar(dy) {
+    if (reducido()) return;
+    casillas.forEach((c, i) => c.animate([
+      { transform: `translate(0, ${dy}px) scale(.18)`, background: '#b4f5ff', borderRadius: '50%', boxShadow: '0 0 30px #b4f5ff' },
+      { transform: `translate(${FILA[i] * .7}px, ${dy * .3}px) scale(.6)`, background: '#ff8a3d', borderRadius: '40%', boxShadow: '0 0 24px #ff8a3d', offset: .55 },
+      { transform: `translate(${FILA[i]}px, 0) scale(1)` },
+    ], { duration: 720, delay: i * 55, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' }));
+  }
 
   /* Si se llega desde el Vault, la portada acaba de juntar cuatro luces en el
      centro de la pantalla: las casillas salen de ahí. La marca se borra al
@@ -235,14 +292,9 @@ export function montarPuerta(caja, { alEntrar } = {}) {
   (function desdeElVault() {
     let marca = 0;
     try { marca = Number(sessionStorage.getItem('plsdash:vault')); sessionStorage.removeItem('plsdash:vault'); } catch {}
-    if (!marca || Date.now() - marca > 10_000 || reducido()) return;
+    if (!marca || Date.now() - marca > 10_000) return;
     const r = zona.getBoundingClientRect();
-    const dy = window.innerHeight / 2 - (r.top + r.height / 2);
-    casillas.forEach((c, i) => c.animate([
-      { transform: `translate(0, ${dy}px) scale(.18)`, background: '#b4f5ff', borderRadius: '50%', boxShadow: '0 0 30px #b4f5ff' },
-      { transform: `translate(${FILA[i] * .7}px, ${dy * .3}px) scale(.6)`, background: '#ff8a3d', borderRadius: '40%', boxShadow: '0 0 24px #ff8a3d', offset: .55 },
-      { transform: `translate(${FILA[i]}px, 0) scale(1)` },
-    ], { duration: 720, delay: i * 55, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' }));
+    volar(window.innerHeight / 2 - (r.top + r.height / 2));
   })();
 
   /** Sube al anillo y empieza a girar. Devuelve cuando ya está girando. */
@@ -353,7 +405,9 @@ export function montarPuerta(caja, { alEntrar } = {}) {
       // Cloudflare, que corta diez segundos y contesta HTML.
       if (res.status === 429) {
         reiniciar('');
-        bloquear(Number(cuerpo.espera_s) > 0 ? Number(cuerpo.espera_s) : 10);
+        const nuestra = Number(cuerpo.espera_s) > 0;
+        bloquear(nuestra ? Number(cuerpo.espera_s) : 10);
+        if (nuestra) ponerRueda();
         return;
       }
       // 401 es el PIN; cualquier otra cosa es el servidor, y se distinguen
@@ -400,8 +454,10 @@ export function montarPuerta(caja, { alEntrar } = {}) {
   document.addEventListener('keydown', alTeclear);
 
   function destruir() {
+    fuera = true;
     document.removeEventListener('keydown', alTeclear);
     clearInterval(espera429);
+    rueda?.destruir(); rueda = null;
     [puntos, zona, centro, aro, sello, check, ...casillas].forEach(el => el.getAnimations().forEach(a => a.cancel()));
     capa.remove();
   }

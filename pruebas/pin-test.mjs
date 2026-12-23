@@ -140,6 +140,60 @@ console.log('── el aparato conocido');
   ok('con otro secreto deja de valer', await leerAparato(new Request('https://plsdash.com/', { headers: { cookie: aparato } }), 'otro'), null);
 }
 
+console.log('── la rueda de caja fuerte');
+{
+  const BUENA = [3, 11, 0, 7, 4, 10], MALA = [3, 11, 0, 7, 4, 9];
+  const conRueda = (extra = {}) => entorno({ VAL_RUEDA: '3-11-0-7-4-10', ...extra });
+  const girar = async (env, rueda, cookie) => {
+    const r = await onRequestPost({ env, request: new Request('https://plsdash.com/api/val/auth', {
+      method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify({ rueda }) }) });
+    return { status: r.status, cuerpo: await r.json(), cookies: r.headers.getSetCookie() };
+  };
+  const cerrar = async (env, cookie) => { let r; for (let i = 0; i < 5; i++) r = await probar(env, '0000', cookie); return r.status; };
+
+  let env = conRueda();
+  ok('con la puerta cerrada', await cerrar(env), 429);
+  ok('una combinación mala no la abre', [(await girar(env, MALA)).status, (await probar(env, PIN)).status], [401, 429]);
+  const r = await girar(env, BUENA);
+  ok('la buena quita la espera', r.status, 200);
+  ok('pero NO da sesión ni marca de aparato', r.cookies, []);
+  ok('y vuelve a haber cinco intentos', (await probar(env, '0000')).cuerpo.quedan, 4);
+  ok('con el PIN bueno se entra', (await probar(env, PIN)).status, 200);
+
+  env = conRueda(); await cerrar(env);
+  const malas = []; for (let i = 0; i < 5; i++) malas.push((await girar(env, MALA)).status);
+  ok('la rueda también tiene cinco', malas, [401, 401, 401, 401, 429]);
+  const tarde = await girar(env, BUENA);
+  ok('y con la suya puesta, ni la buena', [tarde.status, tarde.cuerpo.espera_s > 890], [429, true]);
+  ok('la puerta sigue cerrada', (await probar(env, PIN)).status, 429);
+
+  env = conRueda();
+  const muchas = await Promise.all(Array.from({ length: 500 }, (_, i) => girar(env, i === 300 ? BUENA : MALA)));
+  ok('quinientas a la vez: la buena en el puesto 300 no cuela', muchas.filter(x => x.status === 200).length, 0);
+  ok('girar no gasta intentos del PIN', (await probar(env, '0000')).cuerpo.quedan, 4);
+
+  env = conRueda();
+  const aparato = valor((await probar(env, PIN)).cookies, 'val_aparato');
+  await cerrar(env); await cerrar(env, aparato);
+  for (let i = 0; i < 5; i++) await girar(env, MALA);
+  ok('que otro agote la rueda no se la cierra al aparato', (await girar(env, BUENA, aparato)).status, 200);
+  ok('y solo le abre a él', [(await probar(env, '0000', aparato)).status, (await probar(env, PIN)).status], [401, 429]);
+
+  ok('el secreto se puede escribir con otros separadores', await Promise.all(
+    ['3 11 0 7 4 10', '3, 11, 0, 7, 4, 10', ' 3-11-0-7-4-10\n'].map(async v => (await girar(conRueda({ VAL_RUEDA: v }), BUENA)).status)), [200, 200, 200]);
+  ok('sin secreto, o mal escrito, no abre nunca', await Promise.all(
+    [undefined, '', '3-11-0-7-4', '3-12-0-7-4-10', '3110741'].map(async v => (await girar(conRueda({ VAL_RUEDA: v }), BUENA)).status)), [503, 503, 503, 503, 503]);
+  env = conRueda();
+  ok('lo que no son seis números de 0 a 11 se rechaza', await Promise.all(
+    [[], null, 'x', [3, 11, 0, 7, 4], [3, 11, 0, 7, 4, 12], [3, 11, 0, 7, 4, -1], ['3', 11, 0, 7, 4, 10], [3, 11, 0, 7, 4, 10, 1], { length: 6 }]
+      .map(async v => (await girar(env, v)).status)), Array(9).fill(400));
+  // Con cifras sueltas pegadas, 1-11 y 11-1 serían la misma combinación.
+  ok('1-11 no es 11-1', (await girar(conRueda({ VAL_RUEDA: '1-11-0-0-0-0' }), [11, 1, 0, 0, 0, 0])).status, 401);
+  const calla = console.error; console.error = () => {};
+  ok('sin base tampoco abre', (await girar(conRueda({ VALIDATOR_DB: { prepare() { throw new Error('cupo'); } } }), BUENA)).status, 503);
+  console.error = calla;
+}
+
 console.log('── sin base de datos');
 {
   const rota = { prepare() { throw new Error('D1_ERROR: cupo agotado'); } };

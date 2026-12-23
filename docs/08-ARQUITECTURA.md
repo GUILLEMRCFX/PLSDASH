@@ -42,8 +42,8 @@ falsos sin tocar nada más.
 
 Los nombres del despliegue. Los identificadores numéricos (cuenta, KV, D1) no
 se escriben aquí: se consultan en el panel de Cloudflare o con
-`npx wrangler d1 list` / `npx wrangler kv namespace list`. Las dos credenciales,
-`VAL_PIN` y `VAL_SESSION_SECRET`, son *secrets* de Pages y tampoco están en el
+`npx wrangler d1 list` / `npx wrangler kv namespace list`. Las tres credenciales,
+`VAL_PIN`, `VAL_SESSION_SECRET` y `VAL_RUEDA`, son *secrets* de Pages y tampoco están en el
 repositorio.
 
 | Pieza | Dónde |

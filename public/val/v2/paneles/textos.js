@@ -64,6 +64,10 @@ const en = {
   'PIN incorrecto. Te quedan {n} intentos.': 'Wrong PIN. {n} attempts left.',
   'Demasiados intentos. Espera {t}.': 'Too many attempts. Wait {t}.',
   'Ya puedes volver a probar.': 'You can try again now.',
+  'De cero': 'Start over',
+  'Rueda de la puerta': 'Door dial',
+  'La rueda también tiene que esperar: {t}.': 'The dial has to wait too: {t}.',
+  'La rueda no está disponible.': 'The dial is not available.',
   'El servidor respondió {n}.': 'The server answered {n}.',
   'No se pudo conectar. Revisa tu conexión.': 'Could not connect. Check your connection.',
   // ── estado
@@ -448,6 +452,10 @@ const fr = {
   'PIN incorrecto. Te quedan {n} intentos.': 'PIN incorrect. Il reste {n} essais.',
   'Demasiados intentos. Espera {t}.': 'Trop de tentatives. Attendez {t}.',
   'Ya puedes volver a probar.': 'Vous pouvez réessayer.',
+  'De cero': 'Recommencer',
+  'Rueda de la puerta': 'Molette de la porte',
+  'La rueda también tiene que esperar: {t}.': 'La molette doit attendre aussi : {t}.',
+  'La rueda no está disponible.': 'La molette n’est pas disponible.',
   'El servidor respondió {n}.': 'Le serveur a répondu {n}.',
   'No se pudo conectar. Revisa tu conexión.': 'Connexion impossible. Vérifiez votre connexion.',
   // ── estado

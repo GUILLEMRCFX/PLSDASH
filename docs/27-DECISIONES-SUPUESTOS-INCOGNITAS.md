@@ -69,6 +69,7 @@
 | **Cinco intentos de PIN y espera, por aparato** | 23-dic-2026 | 15 min, 1 h, 6 h, 24 h. Con cuatro dígitos, lo que protege no es la longitud sino el tope: probar los 10.000 pasa a llevar años. La cuenta es global para desconocidos —por IP no sirve, cambiarla es gratis— y aparte para cada aparato que ya entró, para que nadie le cierre la puerta al propietario fallando a propósito. Sin D1 no se entra desde un aparato nuevo. |
 | **El Vault es puerta, no cerradura** | ago-2026 | Autenticar en la portada pública no aportaba nada; el PIN ya está en `/val/`. Sigue siendo así: la puerta acorazada es solo el dibujo del gesto, no comprueba nada. |
 | **El Vault es una puerta acorazada** | 23-dic-2026 | Elegida por el propietario en el taller, frente a una esfera viva. Sustituye al dial a línea de octubre, que se veía plano y salía aplastado si el gráfico llegaba a mitad del gesto. Sin fogonazo blanco: las cuatro luces enlazan la portada con el panel. |
+| **Una rueda para saltarse la espera del PIN** | 23-dic-2026 | Idea del propietario, para no esperar 15 min por cinco dedazos. Es la puerta acorazada, cerrada, en la pantalla de espera. La combinación la comprueba el servidor: un gesto comprobado en el navegador lo vería cualquiera leyendo el código. No abre sesión, solo devuelve cinco intentos. Seis números de doce posiciones; con cuatro eran 20.000. |
 | **Registro manual de aportaciones** | sep-2026 | La cadena no distingue una aportación propia. Exacto porque tú sabes lo que mandaste. |
 | **Historial de inversiones sin regla de reparto** | sep-2026 | Clasificar por transacción, no por transferencia: la propia transacción dice si es entrada o swap. Sin notas de procedencia no hay regla que equivocarse. |
 
@@ -236,3 +237,4 @@ Parte 2); la frase se queda porque sigue siendo cierta.
 | 29-oct-2026 | Taller de prototipos: vuelve el resplandor, 300 celdas, núcleo, ignición, anillo del PIN, lente líquida y cerradura del Vault. |
 | 23-dic-2026 | El Vault pasa a ser una puerta acorazada. |
 | 23-dic-2026 | Tope de intentos del PIN y panel solo en el dominio propio. La decisión de no tener bloqueo pasa a superada. |
+| 23-dic-2026 | Rueda de caja fuerte en la espera del PIN. |

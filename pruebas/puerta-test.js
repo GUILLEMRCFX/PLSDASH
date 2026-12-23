@@ -139,7 +139,7 @@ const ESTADO = {
     respuesta = { status: 429, body: '{"error":"Demasiados intentos","espera_s":3}' };
     await teclear(p, '9999');
     okQue('enseña la espera', await hasta(async () => /Espera 0:0[1-3]/.test(await mensaje()), 8000), await mensaje());
-    ok('solo queda viva «Salir»', await p.$$eval('.pu-tecla:not(:disabled)', e => e.map(x => x.dataset.k)), ['salir']);
+    ok('solo queda viva «Salir»', await p.$$eval('#puPad .pu-tecla:not(:disabled)', e => e.map(x => x.dataset.k)), ['salir']);
     await p.keyboard.type('12');
     ok('el teclado físico tampoco escribe', await p.$$eval('.pu-punto.lleno', e => e.length), 0);
     okQue('al acabar lo dice', await hasta(async () => /volver a probar/.test(await mensaje()), 8000), await mensaje());
@@ -148,6 +148,91 @@ const ESTADO = {
     respuesta = { status: 429, contentType: 'text/html', body: '<html>error 1015</html>' };
     await teclear(p, '9999');
     okQue('el corte de Cloudflare también se entiende', await hasta(async () => /Espera 0:/.test(await mensaje()), 8000), await mensaje());
+    await p.close();
+  }
+
+  console.log('\n=== 4b bis. LA RUEDA DE CAJA FUERTE ===');
+  {
+    const { p, err } = await abrir({ sesion: false, viewport: { width: 390, height: 844 } });
+    let pinRes = { status: 429, body: '{"error":"x","espera_s":900}' }, ruedaRes = { status: 401, body: '{}' };
+    const giros = [];
+    await p.route('**/api/val/auth', r => {
+      const c = JSON.parse(r.request().postData());
+      if (c.rueda) giros.push(c.rueda);
+      return r.fulfill({ contentType: 'application/json', ...(c.rueda ? ruedaRes : pinRes) });
+    });
+    const mensaje = () => p.$eval('#puError', e => e.textContent);
+    await hasta(() => p.$('.pu'), 20000);
+    ok('sin bloqueo no hay rueda', (await p.$$('.ru')).length, 0);
+    await teclear(p, '9999');
+    okQue('con el bloqueo aparece', await hasta(() => p.$('.ru'), 10000));
+    ok('y el teclado se esconde', await p.$eval('#puPad', e => getComputedStyle(e).display), 'none');
+    okQue('la cuenta atrás sigue a la vista', /Espera 1[45]:/.test(await mensaje()), await mensaje());
+    ok('el metal se dibuja', await p.$eval('.ru-puerta', e => e.classList.contains('sin-gl')), false);
+    ok('nada se sale a 390', await p.evaluate(() => [...document.querySelectorAll('.ru *')].filter(e => {
+      const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight); }).length), 0);
+
+    const g = await p.$eval('.ru-puerta', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2 * .7]; });
+    let en = 0;
+    const punto = a => [g[0] + Math.cos(a) * g[2], g[1] + Math.sin(a) * g[2]];
+    const girar = async n => {                   // por el lado corto y sin atinar del todo
+      const d = ((en - n + 18) % 12) - 6 || 12;
+      await p.mouse.move(...punto(1)); await p.mouse.down();
+      const N = Math.abs(d) * 4;
+      for (let i = 1; i <= N; i++) await p.mouse.move(...punto(1 + d * Math.PI / 6 * i / N + .12 * i / N));
+      await p.mouse.up(); en = n;
+      await p.waitForTimeout(450);
+    };
+    const marcar = async ns => { en = 0; for (const n of ns) await girar(n); };
+
+    await p.mouse.click(...punto(1));
+    ok('un toque sin girar no pone número', await p.$eval('[data-r=cero]', e => e.hidden), true);
+    await girar(5);
+    ok('soltar sí', await p.$eval('[data-r=cero]', e => e.hidden), false);
+    await p.click('[data-r=cero]');
+    ok('«De cero» los borra', await p.$eval('[data-r=cero]', e => e.hidden), true);
+    en = 5;
+    for (const n of [3, 3, 11, 0, 7, 10]) await girar(n);   // con uno repetido: vuelta entera
+    okQue('a los seis pregunta al servidor', await hasta(async () => giros.length === 1, 5000));
+    ok('con los números que tocaban', giros[0], [3, 3, 11, 0, 7, 10]);
+    await p.waitForTimeout(2600);
+    ok('si no es, la rueda sigue puesta y a cero', [(await p.$$('.ru')).length, await p.$eval('.ru-puerta', e => e.getAttribute('aria-valuenow'))], [1, '0']);
+    okQue('y no lo escribe', /Espera/.test(await mensaje()), await mensaje());
+
+    ruedaRes = { status: 429, body: '{"espera_s":600}' };
+    await marcar([1, 2, 3, 4, 5, 6]);
+    okQue('si la rueda está agotada, lo dice', await hasta(async () => /La rueda también tiene que esperar: 10:00/.test(await mensaje()), 5000), await mensaje());
+    okQue('y luego vuelve la cuenta atrás', await hasta(async () => /Demasiados/.test(await mensaje()), 8000));
+
+    ruedaRes = { status: 200, body: '{"ok":true}' }; pinRes = { status: 200, body: '{"ok":true}' };
+    await marcar([1, 2, 3, 4, 5, 6]);
+    okQue('si acierta, vuelve el teclado', await hasta(async () => (await p.$$('.ru')).length === 0, 8000));
+    okQue('y dice que ya se puede', /volver a probar/.test(await mensaje()), await mensaje());
+    ok('con las teclas vivas y las casillas a la vista', await p.evaluate(() => [document.querySelectorAll('.pu-tecla:disabled').length,
+      getComputedStyle(document.querySelector('#puZona')).display !== 'none', document.querySelectorAll('.pu-punto.lleno').length]), [0, true, 0]);
+    ok('acertar la rueda no entra en el panel', (await p.$$('.pu')).length, 1);
+    okQue('sin errores de página', err.length === 0, err.join(' | '));
+    await p.close();
+  }
+  {
+    const { p } = await abrir({ sesion: false });
+    await p.route('**/api/val/auth', r => r.fulfill({ status: 429, contentType: 'application/json', body: '{"espera_s":3}' }));
+    await p.route('**/rueda.js', r => r.abort());
+    await hasta(() => p.$('.pu'), 20000);
+    await teclear(p, '9999');
+    okQue('si la rueda no se descarga, queda la cuenta atrás de siempre',
+      await hasta(async () => /Espera/.test(await p.$eval('#puError', e => e.textContent)), 8000));
+    ok('con su teclado apagado', [await p.$eval('#puPad', e => e.hidden), await p.$$eval('.pu-tecla:not(:disabled)', e => e.length)], [false, 1]);
+    await p.close();
+  }
+  {
+    const { p } = await abrir({ sesion: false });
+    await p.route('**/api/val/auth', r => r.fulfill({ status: 429, contentType: 'application/json', body: '{"espera_s":4}' }));
+    await hasta(() => p.$('.pu'), 20000);
+    await teclear(p, '9999');
+    await hasta(() => p.$('.ru'), 8000);
+    okQue('si la espera se acaba sola, la rueda se quita', await hasta(async () => (await p.$$('.ru')).length === 0, 9000));
+    ok('y vuelve el teclado', await p.$$eval('.pu-tecla:disabled', e => e.length), 0);
     await p.close();
   }
 
